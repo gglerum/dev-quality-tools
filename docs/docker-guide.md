@@ -54,15 +54,74 @@ The file `compose.yaml` describes these containers. **Docker Compose** reads it 
 
 ## What you need
 
-- **Docker** with Docker Compose. On Windows or macOS: install [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+- **Docker Engine** with Docker Compose (see below).
 - **git**.
 - About **4 GB of free memory** and **8 GB of free disk space**.
 - An internet connection.
 
-**On Windows**, run all commands in a **WSL2** terminal (for example Ubuntu), not in PowerShell or CMD. In Docker
-Desktop, turn on *Settings → Resources → WSL integration* for your distribution.
+**On Windows**, you use **WSL2**: a Linux system that runs inside Windows. Install Docker *inside* WSL2. You do
+**not** need Docker Desktop. Run all commands in this guide in the WSL2 (Ubuntu) terminal, not in PowerShell or CMD.
 
-This setup was tested on Linux in WSL2. On macOS, and on Macs with an Apple chip in particular, it has not been tested.
+This setup was tested on Linux in WSL2. macOS has not been tested; there you can use
+[Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+## Installing Docker in WSL2
+
+Skip this if `docker compose version` already prints a version number in your Ubuntu terminal.
+
+### 1. Install WSL2
+
+If you do not have it yet, run this in PowerShell **as administrator**, then restart your computer:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+If Docker Desktop is installed, uninstall it, or turn off its WSL integration for Ubuntu. Otherwise the two get in
+each other's way.
+
+### 2. Install Docker Engine
+
+In the Ubuntu terminal. These are the steps from the
+[official Docker instructions](https://docs.docker.com/engine/install/ubuntu/):
+
+```bash
+# Add Docker's signing key
+sudo apt update
+sudo apt install ca-certificates curl
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo chmod a+r /etc/apt/keyrings/docker.asc
+
+# Add Docker's package source
+sudo tee /etc/apt/sources.list.d/docker.sources <<EOF
+Types: deb
+URIs: https://download.docker.com/linux/ubuntu
+Suites: $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")
+Components: stable
+Architectures: $(dpkg --print-architecture)
+Signed-By: /etc/apt/keyrings/docker.asc
+EOF
+
+# Install
+sudo apt update
+sudo apt install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+```
+
+### 3. Use Docker without `sudo`
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+Close the terminal, run `wsl --shutdown` in PowerShell, and open Ubuntu again. Then check that it works:
+
+```bash
+docker run hello-world
+docker compose version
+```
+
+> Members of the `docker` group can do anything on your Linux system, just like with `sudo`.
 
 ## Setup (you only do this once)
 
@@ -242,10 +301,11 @@ docker compose build scanner
 
 | Problem | What to do |
 |---|---|
-| `Cannot connect to the Docker daemon` | Docker is not running. Start Docker Desktop |
+| `Cannot connect to the Docker daemon` | Docker is not running: `sudo systemctl start docker`. If that says systemd is not running, add the lines `[boot]` and `systemd=true` to `/etc/wsl.conf`, then run `wsl --shutdown` in PowerShell |
+| `permission denied` on the Docker socket | Do step 3 of [Installing Docker](#installing-docker-in-wsl2), including the restart of WSL |
 | `permission denied` on `./scan` | Run `chmod +x scan` |
 | http://localhost:9000 does not load | Wait two minutes. Still nothing: `docker compose logs sonarqube` |
-| SonarQube keeps restarting | Give Docker more memory. On Linux also run `sudo sysctl -w vm.max_map_count=524288` |
+| SonarQube keeps restarting | Run `sudo sysctl -w vm.max_map_count=524288`. WSL2 may also need [more memory](https://learn.microsoft.com/windows/wsl/wsl-config) (`memory=` in `.wslconfig`) |
 | Port 9000 is already in use | Add `SONAR_PORT=9001` to `.env` and open http://localhost:9001 |
 | `SonarQube: not sent` | `SONAR_TOKEN` is missing in `.env` |
 | `Not authorized` | The token is wrong. Make a new one. A `SONAR_TOKEN` set in your terminal wins over `.env`; remove it with `unset SONAR_TOKEN` |
