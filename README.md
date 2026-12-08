@@ -33,10 +33,10 @@ If SonarQube keeps restarting on Linux, raise the limit: `sudo sysctl -w vm.max_
 ./scan /path/to/project sast secrets     # categories and/or tools
 ```
 
-The directory is mounted read-only and copied inside the container. As in a CI checkout, git-ignored files (and so
-`.env`) are left out and dependencies are installed fresh. With a `package.json`, `npm run build` runs before the
-tools (if there is a `build` script). Configs the project does not have are generated for the
-run; its own configs and `.quality-tools.json` win.
+`./scan` starts the scanner container, which runs `quality-tools ci`. The directory is mounted read-only and copied
+inside the container. As in a CI checkout, git-ignored files (and so `.env`) are left out and dependencies are
+installed fresh. With a `package.json`, `npm run build` runs before the tools (if there is a `build` script). Configs
+the project does not have are generated for the run; its own configs and `.quality-tools.json` win.
 
 Reports land in `reports/<directory name>/` here, and in SonarQube under a project named after the directory
 (override with `SONAR_PROJECT_KEY`). The exit code is non-zero when a tool finds something, the dependencies do not
@@ -131,6 +131,7 @@ Other commands (run them with `vendor/bin/quality-tools`):
 | `init [--force]` | Rescan the project and write the configs, composer script and hook; `--force` overwrites existing configs |
 | `install [--no-zap]` | Download Gitleaks, Trivy, Semgrep and ZAP into `vendor/bin-tools/` |
 | `hook` | What the pre-commit hook runs; you can run it by hand to try it |
+| `ci [targets...]` | What the Docker scanner runs (see [Docker](#docker-recommended)): analyse a copy of a directory and send the reports to SonarQube. Options: `--source` (default `/src`), `--workspace` (`/workspace`), `--output` (`/reports`) |
 
 Typical first run in a project: `composer analyse sast secrets`, then look in `reports/`. Adjust the generated
 configs, or `.quality-tools.json`, until the output is useful, then run `composer analyse` in CI.
