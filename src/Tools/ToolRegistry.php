@@ -53,7 +53,7 @@ final class ToolRegistry
         };
         $node = static fn (ToolContext $c, string $package, string ...$args): array => $c->binaries->node($package) === 'npx'
             ? ['npx', '--yes', $package, ...$args]
-            : [$c->project->path('node_modules/.bin/'.$package), ...$args];
+            : [(string) $c->binaries->node($package), ...$args];
         $php = static fn (ToolContext $c, string $binary, string ...$args): array => [(string) $c->binaries->find($binary), ...$args];
         $artisan = static fn (ToolContext $c): ?string => $c->project->isLaravel() && $c->project->has('artisan') ? null : 'only for Laravel projects';
 
@@ -73,7 +73,7 @@ final class ToolRegistry
                 command: fn (ToolContext $c): array => $php($c, 'deptrac', 'analyse', '--no-progress', '--no-cache', '--formatter=json', '--output='.$c->report('deptrac.json')),
                 unavailable: $needsFile('deptrac.yaml', 'deptrac')),
             new Tool('semgrep', Category::Sast, 'Security and bug patterns (SARIF, JSON)',
-                command: fn (ToolContext $c): array => $php($c, 'semgrep', 'scan', '--config', 'p/default', '--config', 'p/php', '--metrics=off', '--quiet',
+                command: fn (ToolContext $c): array => $php($c, 'semgrep', 'scan', '--config', 'p/default', '--config', 'p/php', '--metrics=off', '--quiet', '--error',
                     '--sarif-output='.$c->report('semgrep.sarif'), '--json-output='.$c->report('semgrep.json')),
                 unavailable: static fn (ToolContext $c): ?string => $c->binaries->find('semgrep') === null ? 'semgrep is not installed (run: vendor/bin/quality-tools install)' : null),
 
@@ -90,7 +90,7 @@ final class ToolRegistry
 
                     return $c->project->isLaravel() || $c->project->settings['dast']['target'] !== null
                         ? null
-                        : 'set "dast.target" (the URL of a running app) in .quality-tools.json';
+                        : 'set QUALITY_TOOLS_DAST_TARGET or "dast.target" in .quality-tools.json to the URL of a running app';
                 }),
 
             // SCA
@@ -107,9 +107,9 @@ final class ToolRegistry
                 unavailable: $needsFile('trivy.yaml', 'trivy')),
 
             // Secrets
-            new Tool('gitleaks', Category::Secrets, 'Secrets in the whole git history (JSON)',
-                command: fn (ToolContext $c): array => $php($c, 'gitleaks', 'git', '.', '--config', '.gitleaks.toml', '--redact', '--no-banner',
-                    '--report-format', 'json', '--report-path', $c->report('gitleaks.json')),
+            new Tool('gitleaks', Category::Secrets, 'Secrets in the whole git history, or in the files without one (SARIF)',
+                command: fn (ToolContext $c): array => $php($c, 'gitleaks', $c->project->has('.git') ? 'git' : 'dir', '.', '--config', '.gitleaks.toml', '--redact', '--no-banner',
+                    '--report-format', 'sarif', '--report-path', $c->report('gitleaks.sarif')),
                 unavailable: $needsFile('.gitleaks.toml', 'gitleaks')),
 
             // Style
@@ -142,8 +142,8 @@ final class ToolRegistry
             // Tests
             new Tool('phpunit', Category::Tests, 'PHP tests with coverage (JUnit XML, Clover)',
                 command: fn (ToolContext $c): array => $c->project->isLaravel() && $c->project->has('artisan')
-                    ? ['php', 'artisan', 'test', '--coverage-clover='.$c->report('coverage.xml'), '--log-junit='.$c->report('junit.xml')]
-                    : $php($c, 'phpunit', '--coverage-clover='.$c->report('coverage.xml'), '--log-junit='.$c->report('junit.xml')),
+                    ? ['php', 'artisan', 'test', '--coverage-clover='.$c->report('coverage.xml'), '--coverage-xml='.$c->report('coverage-xml'), '--log-junit='.$c->report('junit.xml')]
+                    : $php($c, 'phpunit', '--coverage-clover='.$c->report('coverage.xml'), '--coverage-xml='.$c->report('coverage-xml'), '--log-junit='.$c->report('junit.xml')),
                 unavailable: static fn (ToolContext $c): ?string => $c->binaries->find('phpunit') === null ? 'phpunit is not installed' : null),
             new Tool('infection', Category::Tests, 'Mutation testing, needs the phpunit reports (HTML, JSON)',
                 command: fn (ToolContext $c): array => $php($c, 'infection', '--threads=4', '--no-progress', '--coverage='.$c->project->settings['reportsDir'], '--skip-initial-tests'),

@@ -45,6 +45,7 @@ final class BinaryLocator
             return $local;
         }
 
-        return $this->find('npx') !== null ? 'npx' : null;
+        // A global install (the Docker image has CSpell) before npx downloads anything
+        return $this->find($package) ?? ($this->find('npx') !== null ? 'npx' : null);
     }
 }

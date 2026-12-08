@@ -44,6 +44,12 @@ final class Project
             }
         }
 
+        // Lets CI point DAST at a running app without a file in the project
+        $target = (string) getenv('QUALITY_TOOLS_DAST_TARGET');
+        if ($target !== '') {
+            $settings['dast']['target'] = $target;
+        }
+
         return new self($root, $settings);
     }
 

@@ -25,6 +25,15 @@ These exist and are unit-tested only for their wiring, not executed against a re
 - The GitHub Actions workflow `tests.yml` has not run on a PHP 8.2 matrix entry yet.
 - Real Laravel project with Larastan/Psalm-Laravel/Rector-Laravel installed (the Retail Safari repo is the obvious test).
 
+## Docker
+
+- Tried end to end on a small PHP project and a fresh Laravel app (2026-12), not on a large real project.
+- One PHP version per image; a project needing another PHP or extension fails at `composer install`.
+- Tests that need a database server or other services are not provided for.
+- Base images, the extension installer, Semgrep and CSpell are not pinned to exact versions.
+- CI does not build the image yet.
+- Front-end dependencies are installed with npm; `yarn.lock` and `pnpm-lock.yaml` are ignored.
+
 ## Ideas
 
 - Retail Safari integration: replace `utils/tools.sh`, the Dockerfile tool installs and `utils/hooks/pre-commit` with this

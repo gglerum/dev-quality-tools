@@ -1,0 +1,19 @@
+#!/bin/sh
+# Usage: ./scan <directory> [categories and/or tools...]
+set -eu
+
+[ $# -ge 1 ] || { echo "usage: $0 <directory> [targets...]" >&2; exit 2; }
+source_dir=$(cd "$1" && pwd)
+shift
+root=$(cd "$(dirname "$0")" && pwd)
+name=$(basename "$source_dir")
+reports="$root/reports/$name"
+
+# Old reports would be sent to SonarQube again
+rm -rf "$reports"
+mkdir -p "$reports"
+
+SONAR_PROJECT_KEY="${SONAR_PROJECT_KEY:-$name}" exec docker compose --project-directory "$root" -f "$root/compose.yaml" \
+    run --rm --user "$(id -u):$(id -g)" \
+    -v "$source_dir:/src:ro" -v "$reports:/reports" \
+    scanner ci "$@"

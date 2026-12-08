@@ -6,7 +6,68 @@ script and installs a git pre-commit hook that fixes staged files and reports wh
 
 Works for Laravel (best supported), Symfony and plain PHP projects. PHP 8.2+.
 
-## Install
+## Docker (recommended)
+
+**New to Docker, or a student?** Start with the step-by-step [Docker guide](docs/docker-guide.md).
+
+Two parts: a SonarQube server that stays running, and a scanner container with every tool that you point at a
+directory. Nothing is installed in, or written to, the project being analysed. Needs Docker with Compose and about
+4 GB of free memory.
+
+### Once
+
+```bash
+docker compose up -d sonarqube     # SonarQube + Postgres on http://localhost:9000 (takes a minute or two)
+docker compose build scanner       # large image; rebuild after updating this repository
+```
+
+Log in at http://localhost:9000 with `admin` / `admin`, set a new password, create a token under
+*My Account → Security* (type *Global Analysis Token*). Then `cp .env.example .env` and fill in `SONAR_TOKEN`.
+
+If SonarQube keeps restarting on Linux, raise the limit: `sudo sysctl -w vm.max_map_count=524288`.
+
+### Each analysis
+
+```bash
+./scan /path/to/project                  # everything
+./scan /path/to/project sast secrets     # categories and/or tools
+```
+
+The directory is mounted read-only and copied inside the container. As in a CI checkout, git-ignored files (and so
+`.env`) are left out and dependencies are installed fresh. With a `package.json`, `npm run build` runs before the
+tools (if there is a `build` script). Configs the project does not have are generated for the
+run; its own configs and `.quality-tools.json` win.
+
+Reports land in `reports/<directory name>/` here, and in SonarQube under a project named after the directory
+(override with `SONAR_PROJECT_KEY`). The exit code is non-zero when a tool finds something, the dependencies do not
+install, the build fails or the quality gate fails. The default quality gate only judges *new* code, so it passes on a first analysis.
+Without `SONAR_TOKEN` the tools still run and nothing is sent.
+
+| Setting (shell or `.env`) | Meaning |
+|---|---|
+| `SONAR_TOKEN` | Token used to send the results |
+| `SONAR_HOST_URL` | Another SonarQube server (default: the one in `compose.yaml`) |
+| `SONAR_PROJECT_KEY` | Project name in SonarQube (shell only, `./scan` sets it) |
+| `SONAR_PORT` | Local port of SonarQube (default 9000) |
+| `PHP_VERSION` | PHP in the scanner image (default 8.4; rebuild after changing) |
+| `QUALITY_TOOLS_DAST_TARGET` | URL of a running app for ZAP (not needed for Laravel) |
+| `QUALITY_TOOLS_TEST_DB` | `sqlite` (default) or `project`, see below |
+
+**Test database.** Laravel projects run their tests on in-memory SQLite, overriding `.env` and `phpunit.xml`
+(except entries with `force="true"`). Tests that depend on MySQL or PostgreSQL behaviour fail there. Other
+frameworks use whatever their own test config says.
+
+**DAST.** ZAP needs a running app. For Laravel the scanner starts one itself from the copy, on a scratch SQLite
+database. For anything else, start the app yourself and set `QUALITY_TOOLS_DAST_TARGET`; without it ZAP is skipped.
+From inside the container an app on your machine is `host.docker.internal`, not `localhost`, and it must listen on
+an address the container can reach (not only `127.0.0.1`). ZAP crawls the app and checks the responses; it does not
+actively attack it.
+
+ZAP findings are about URLs rather than files, so they are not shown in SonarQube; open `zap-report.html`.
+
+## Install as a Composer package
+
+The original way: the tools are installed in the project itself, with a pre-commit hook.
 
 The package is not on Packagist yet, so add its GitHub repository to your project's `composer.json` first:
 

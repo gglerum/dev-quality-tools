@@ -17,6 +17,19 @@ git commit ──► resources/hooks/pre-commit (sh) ──► bin/quality-tools
 `composer analyse` exists because `Initializer` adds `"analyse": "quality-tools analyse"` to the project's composer
 scripts. Composer puts `vendor/bin` on the PATH for scripts and appends the words after `analyse` to the command.
 
+## Docker
+
+```
+./scan <dir> ──► compose run scanner ──► quality-tools ci ──► Ci\Workspace (copy of /src)
+                                                         ├──► composer and npm install, configs, npm run build
+                                                         ├──► AnalyseCommand (the same one as above)
+                                                         └──► Ci\Sonar ──► sonar-scanner ──► SonarQube
+```
+
+`docker/Dockerfile` builds the scanner image and `compose.yaml` runs it next to SonarQube. SonarQube reads PHPStan,
+ESLint, coverage, JUnit and SARIF reports itself; `Ci\ExternalIssues` converts the others. `SONAR_TOKEN` is removed
+from the environment before any tool runs, because tests and artisan execute the analysed project's code.
+
 ## Files
 
 | Path | Role |
